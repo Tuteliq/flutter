@@ -32,19 +32,38 @@ class AnalysisContext {
 // Messages
 // =============================================================================
 
+/// A time as the API reads it: an ISO 8601 instant in UTC, so a local
+/// [DateTime] keeps its time zone.
+String _isoInstant(DateTime value) => value.toUtc().toIso8601String();
+
 /// Message for grooming detection.
 class GroomingMessage {
   const GroomingMessage({
     required this.role,
     required this.content,
+    this.timestamp,
+    this.senderAge,
+    this.senderAgeSource,
   });
 
   final MessageRole role;
   final String content;
 
+  /// When this message was sent. Read only when a first contact is sent.
+  final DateTime? timestamp;
+
+  /// Age of this message's sender.
+  final int? senderAge;
+
+  /// How [senderAge] is known. Send only with [senderAge].
+  final AgeSource? senderAgeSource;
+
   Map<String, dynamic> toJson() => {
         'sender_role': role.value,
         'text': content,
+        if (senderAge != null) 'sender_age': senderAge,
+        if (senderAgeSource != null) 'sender_age_source': senderAgeSource!.value,
+        if (timestamp != null) 'timestamp': _isoInstant(timestamp!),
       };
 }
 
@@ -104,16 +123,51 @@ class DetectGroomingInput {
   const DetectGroomingInput({
     required this.messages,
     this.childAge,
+    this.childAgeSource,
+    this.participantAge,
+    this.participantAgeSource,
+    this.firstContactAt,
+    this.firstContactElapsedSeconds,
     this.context,
     this.externalId,
     this.metadata,
   });
 
   final List<GroomingMessage> messages;
+
+  /// Age of the child in the conversation.
   final int? childAge;
+
+  /// How [childAge] is known. Send only with [childAge].
+  final AgeSource? childAgeSource;
+
+  /// Age of the non-minor participant.
+  final int? participantAge;
+
+  /// How [participantAge] is known. Send only with [participantAge].
+  final AgeSource? participantAgeSource;
+
+  /// When the participants first made contact.
+  final DateTime? firstContactAt;
+
+  /// Instead of [firstContactAt], the seconds from first contact to the last
+  /// message in this request.
+  final num? firstContactElapsedSeconds;
+
   final AnalysisContext? context;
   final String? externalId;
   final Map<String, dynamic>? metadata;
+
+  /// The context fields this input carries itself, leaving out what is not set.
+  Map<String, dynamic> contextJson() => {
+        if (childAge != null) 'child_age': childAge,
+        if (childAgeSource != null) 'child_age_source': childAgeSource!.value,
+        if (participantAge != null) 'participant_age': participantAge,
+        if (participantAgeSource != null) 'participant_age_source': participantAgeSource!.value,
+        if (firstContactAt != null) 'first_contact_at': _isoInstant(firstContactAt!),
+        if (firstContactElapsedSeconds != null)
+          'first_contact_elapsed_seconds': firstContactElapsedSeconds,
+      };
 }
 
 /// Input for unsafe content detection.

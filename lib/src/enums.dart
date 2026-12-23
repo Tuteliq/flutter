@@ -35,6 +35,20 @@ enum GroomingRisk {
   }
 }
 
+/// How an age sent with a request is known.
+///
+/// Only an age of 18 or more that is verified, or sent with no source, is taken
+/// as showing that the person is an adult. An age under 18 is always used.
+enum AgeSource {
+  verified('verified'),
+  estimated('estimated'),
+  selfDeclared('self_declared'),
+  unknown('unknown');
+
+  const AgeSource(this.value);
+  final String value;
+}
+
 /// Overall risk level for content analysis.
 enum RiskLevel {
   safe('safe'),

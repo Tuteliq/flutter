@@ -775,4 +775,94 @@ void main() {
       expect(quota.resetsInSeconds, 12);
     });
   });
+
+  group('Grooming sends how each age is known and the first contact', () {
+    final groomingResult = {
+      'grooming_risk': 'none',
+      'confidence': 0.9,
+      'flags': <String>[],
+      'rationale': '',
+      'risk_score': 0.0,
+      'recommended_action': 'none',
+    };
+
+    Future<Map<String, dynamic>> bodyFor(DetectGroomingInput input) async {
+      final recorder = _Recorder((_) => _json(groomingResult));
+      await recorder.client().detectGrooming(input);
+      expect(recorder.last.url.path, '/api/v1/safety/grooming');
+      return _bodyOf(recorder.last);
+    }
+
+    test('sends every age source with its age', () async {
+      final body = await bodyFor(const DetectGroomingInput(
+        messages: [
+          GroomingMessage(
+            role: MessageRole.adult,
+            content: 'Hi there',
+            senderAge: 30,
+            senderAgeSource: AgeSource.selfDeclared,
+          ),
+        ],
+        childAge: 12,
+        childAgeSource: AgeSource.verified,
+        participantAge: 30,
+        participantAgeSource: AgeSource.estimated,
+      ));
+      final context = body['context'] as Map<String, dynamic>;
+      expect(context['child_age'], 12);
+      expect(context['child_age_source'], 'verified');
+      expect(context['participant_age'], 30);
+      expect(context['participant_age_source'], 'estimated');
+      final message = (body['messages'] as List).single as Map<String, dynamic>;
+      expect(message['sender_age'], 30);
+      expect(message['sender_age_source'], 'self_declared');
+    });
+
+    test('sends times as UTC instants, a local time included', () async {
+      final local = DateTime(2026, 12, 22, 11);
+      final body = await bodyFor(DetectGroomingInput(
+        messages: [
+          GroomingMessage(role: MessageRole.adult, content: 'Hi there', timestamp: local),
+        ],
+        firstContactAt: DateTime.utc(2026, 12, 20, 10),
+      ));
+      final context = body['context'] as Map<String, dynamic>;
+      expect(context['first_contact_at'], '2026-12-20T10:00:00.000Z');
+      final message = (body['messages'] as List).single as Map<String, dynamic>;
+      expect(message['timestamp'], local.toUtc().toIso8601String());
+      expect(DateTime.parse(message['timestamp'] as String).isAtSameMomentAs(local), isTrue);
+    });
+
+    test('sends the seconds since first contact', () async {
+      final body = await bodyFor(const DetectGroomingInput(
+        messages: [GroomingMessage(role: MessageRole.adult, content: 'Hi there')],
+        firstContactElapsedSeconds: 0,
+      ));
+      expect((body['context'] as Map)['first_contact_elapsed_seconds'], 0);
+    });
+
+    test('leaves out what is not set', () async {
+      final body = await bodyFor(const DetectGroomingInput(
+        messages: [GroomingMessage(role: MessageRole.adult, content: 'Hi there')],
+      ));
+      expect(body['messages'], [
+        {'sender_role': 'adult', 'text': 'Hi there'},
+      ]);
+      final context = body['context'] as Map<String, dynamic>;
+      for (final field in [
+        'child_age_source',
+        'participant_age',
+        'participant_age_source',
+        'first_contact_at',
+        'first_contact_elapsed_seconds',
+      ]) {
+        expect(context.containsKey(field), isFalse, reason: field);
+      }
+    });
+
+    test('AgeSource has the API values', () {
+      expect(AgeSource.values.map((s) => s.value),
+          ['verified', 'estimated', 'self_declared', 'unknown']);
+    });
+  });
 }
