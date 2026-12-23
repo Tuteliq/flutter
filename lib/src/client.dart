@@ -123,8 +123,7 @@ class Tuteliq {
       'messages': input.messages.map((m) => m.toJson()).toList(),
     };
 
-    final contextMap = <String, dynamic>{};
-    if (input.childAge != null) contextMap['child_age'] = input.childAge;
+    final contextMap = input.contextJson();
     if (input.context != null) contextMap.addAll(input.context!.toJson());
     contextMap['platform'] = _resolvePlatform(input.context?.platform);
     body['context'] = contextMap;
